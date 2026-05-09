@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modal Verbs Challenge</title>
+<style>
+body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;margin:0;padding:0}
+.container{max-width:900px;margin:30px auto;background:rgba(255,255,255,.1);backdrop-filter:blur(10px);padding:30px;border-radius:20px}
+button,select,input{padding:10px 16px;border:none;border-radius:10px;margin:5px;font-size:16px}
+button{background:#ffd54f;cursor:pointer}
+.question{font-size:1.4em;margin:20px 0}
+.option{display:block;width:100%;text-align:left;margin:8px 0}
+.hidden{display:none}
+#timer,#scoreboard{font-size:1.2em;font-weight:bold}
+table{width:100%;border-collapse:collapse;background:rgba(255,255,255,.08)}
+th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,.15)}
+.small{font-size:.9em;opacity:.9}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎮 Modal Verbs Challenge</h1>
+<p>Practice <b>will, should, must, had better, would, could, can</b>.</p>
+
+<div id="setup">
+  <label>Player 1: <input id="player1" placeholder="Name"></label>
+  <label>Player 2 (optional): <input id="player2" placeholder="Name"></label><br>
+  <label>Difficulty:
+    <select id="difficulty">
+      <option value="easy">Easy (10 questions, 30s each)</option>
+      <option value="medium" selected>Medium (15 questions, 20s each)</option>
+      <option value="hard">Hard (20 questions, 15s each)</option>
+    </select>
+  </label><br>
+  <audio id="bgm" loop controls class="small">
+    <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8d6c1c9bb.mp3?filename=game-music-loop-6697.mp3" type="audio/mpeg">
+  </audio>
+  <p class="small">Tip: Press Play to enable background music (browser security may block autoplay).</p>
+  <button onclick="startGame()">🚀 Start Game</button>
+</div>
+
+<div id="game" class="hidden">
+  <div id="scoreboard"></div>
+  <div id="timer"></div>
+  <div id="question" class="question"></div>
+  <div id="options"></div>
+</div>
+
+<div id="results" class="hidden">
+  <h2>🏆 Final Results</h2>
+  <div id="finalText"></div>
+  <h3>🥇 Local High Scores</h3>
+  <table id="highscores"></table>
+  <button onclick="location.reload()">🔁 Play Again</button>
+</div>
+</div>
+
+<script>
+const allQuestions = [
+  ["I ___ help you tomorrow.","will"],
+  ["You ___ study more for the exam.","should"],
+  ["Students ___ wear uniforms.","must"],
+  ["You ___ leave now or you'll miss the bus.","had better"],
+  ["___ you like some coffee?","would"],
+  ["When I was younger, I ___ run faster.","could"],
+  ["I ___ swim very well.","can"],
+  ["We ___ visit our grandparents this weekend.","will"],
+  ["You ___ see a doctor about that cough.","should"],
+  ["Drivers ___ stop at red lights.","must"],
+  ["You ___ not forget your passport.","had better"],
+  ["I ___ appreciate your help.","would"],
+  ["It ___ rain later.","could"],
+  ["___ I open the window?","can"],
+  ["She ___ call you tonight.","will"],
+  ["You ___ apologize.","should"],
+  ["We ___ finish this today.","must"],
+  ["You ___ be careful.","had better"],
+  ["___ you mind closing the door?","would"],
+  ["He ___ speak French when he was five.","could"]
+];
+
+let questions=[], current=0, scores={}, players=[], turn=0;
+let timeLeft=0, interval, secondsPerQuestion=20;
+
+function shuffle(arr){ return [...arr].sort(()=>Math.random()-0.5); }
+
+function startGame(){
+  players = [document.getElementById('player1').value || 'Player 1'];
+  const p2 = document.getElementById('player2').value.trim();
+  if(p2) players.push(p2);
+  players.forEach(p=>scores[p]=0);
+
+  const diff = document.getElementById('difficulty').value;
+  let count = 15;
+  if(diff==='easy'){count=10; secondsPerQuestion=30;}
+  if(diff==='medium'){count=15; secondsPerQuestion=20;}
+  if(diff==='hard'){count=20; secondsPerQuestion=15;}
+
+  questions = shuffle(allQuestions).slice(0,count);
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  showQuestion();
+}
+
+function updateScoreboard(){
+  document.getElementById('scoreboard').textContent =
+    `Turn: ${players[turn]} | ` +
+    players.map(p=>`${p}: ${scores[p]}`).join(' | ');
+}
+
+function showQuestion(){
+  if(current >= questions.length){ endGame(); return; }
+  updateScoreboard();
+  const [text, answer] = questions[current];
+  document.getElementById('question').textContent = `${current+1}. ${text}`;
+  const modals = shuffle(["will","should","must","had better","would","could","can"]).slice(0,4);
+  if(!modals.includes(answer)) modals[Math.floor(Math.random()*4)] = answer;
+  const finalOptions = shuffle(modals);
+  const optionsDiv = document.getElementById('options');
+  optionsDiv.innerHTML = '';
+  finalOptions.forEach(opt=>{
+    const btn = document.createElement('button');
+    btn.className='option';
+    btn.textContent = opt;
+    btn.onclick = ()=>checkAnswer(opt, answer);
+    optionsDiv.appendChild(btn);
+  });
+  startTimer();
+}
+
+function startTimer(){
+  clearInterval(interval);
+  timeLeft = secondsPerQuestion;
+  document.getElementById('timer').textContent = `⏱️ ${timeLeft}s`;
+  interval = setInterval(()=>{
+    timeLeft--;
+    document.getElementById('timer').textContent = `⏱️ ${timeLeft}s`;
+    if(timeLeft<=0){
+      clearInterval(interval);
+      nextTurn();
+    }
+  },1000);
+}
+
+function beep(freq, duration){
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = freq;
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start();
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration/1000);
+  osc.stop(ctx.currentTime + duration/1000);
+}
+
+function checkAnswer(selected, correct){
+  clearInterval(interval);
+  if(selected === correct){
+    scores[players[turn]]++;
+    beep(880, 200);
+  } else {
+    beep(220, 300);
+  }
+  setTimeout(nextTurn, 500);
+}
+
+function nextTurn(){
+  turn = (turn + 1) % players.length;
+  current++;
+  showQuestion();
+}
+
+function endGame(){
+  document.getElementById('game').classList.add('hidden');
+  document.getElementById('results').classList.remove('hidden');
+  const ranking = Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('finalText').innerHTML =
+    ranking.map((r,i)=>`${i+1}. <b>${r[0]}</b>: ${r[1]} points`).join('<br>');
+
+  const stored = JSON.parse(localStorage.getItem('modalVerbHighScores') || '[]');
+  ranking.forEach(([name, score])=>stored.push({name, score, date:new Date().toLocaleDateString()}));
+  stored.sort((a,b)=>b.score-a.score);
+  const top = stored.slice(0,10);
+  localStorage.setItem('modalVerbHighScores', JSON.stringify(top));
+
+  const table = document.getElementById('highscores');
+  table.innerHTML = '<tr><th>Rank</th><th>Name</th><th>Score</th><th>Date</th></tr>' +
+    top.map((r,i)=>`<tr><td>${i+1}</td><td>${r.name}</td><td>${r.score}</td><td>${r.date}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
